@@ -76,7 +76,7 @@
 причине, и скилл не имеет права сделать её фактом. Скилл не добавил советов,
 которых нет в исходном тексте.
 
-Другие примеры: `examples/before-after.md`. Там 18 случаев по десяти типам
+Другие примеры: `skills/russian-utr-skill/examples/before-after.md`. Там 18 случаев по десяти типам
 текста.
 
 ## Что скилл не делает
@@ -95,14 +95,74 @@
 Claude Code, OpenCode, Codex, Gemini CLI, Cursor, Pi, Oh My Pi и Goose. Скилл не
 зависит от инструментов конкретного агента. Меняется только каталог установки.
 
-Скилл называется `russian-utr-skill`, как и репозиторий. Стандарт требует,
-чтобы имя каталога совпадало с полем `name` в `SKILL.md`. Команда `git clone`
-по умолчанию создаёт каталог с именем репозитория. Поэтому имя каталога
-указывать не нужно.
+Скилл лежит в каталоге `skills/russian-utr-skill`. Имя каталога совпадает с полем
+`name` в `SKILL.md`. Стандартные менеджеры находят такой пакет автоматически.
 
-### Быстрая установка
+### GitHub CLI
 
-Скрипт `scripts/install.py` копирует нужные файлы скилла. Тесты и служебные
+Установите скилл одной командой:
+
+```bash
+gh skill install perejaslav/russian-utr-skill russian-utr-skill
+```
+
+Нужна версия `gh` с командой `gh skill`. Справка по флагам:
+`gh skill install --help`.
+
+Полностью интерактивная установка без имени скилла и репозитория:
+
+```bash
+gh skill install
+```
+
+CLI предложит выбрать репозиторий, скилл, агента и область установки.
+
+Выбор скилла из репозитория без указания имени:
+
+```bash
+gh skill install perejaslav/russian-utr-skill
+```
+
+Примеры явного выбора:
+
+```bash
+gh skill install perejaslav/russian-utr-skill russian-utr-skill --agent codex --scope project
+gh skill install perejaslav/russian-utr-skill russian-utr-skill --agent claude-code --scope user
+```
+
+По умолчанию `gh` устанавливает скилл в проект. Флаг `--scope user` выбирает
+пользовательскую область, `--dir` задаёт отдельный каталог установки.
+
+### Skills CLI
+
+Установите скилл одной командой:
+
+```bash
+npx skills add perejaslav/russian-utr-skill --skill russian-utr-skill
+```
+
+Интерактивная установка без имени скилла:
+
+```bash
+npx skills add perejaslav/russian-utr-skill
+```
+
+CLI предложит выбрать скилл, агента и область установки. Примеры:
+
+```bash
+npx skills add perejaslav/russian-utr-skill --list
+npx skills add perejaslav/russian-utr-skill --skill russian-utr-skill -a codex
+npx skills add perejaslav/russian-utr-skill --skill russian-utr-skill -a codex -g
+```
+
+Флаг `-a` выбирает агента, `-g` включает пользовательскую установку.
+Без `-g` скилл устанавливается в проект. Флаг `--list` только показывает
+доступные скиллы и ничего не устанавливает.
+
+### Установка через Python-установщик
+
+Скрипт `scripts/install.py` остаётся альтернативой стандартным менеджерам.
+Он копирует нужные файлы из `skills/russian-utr-skill`. Тесты и служебные
 файлы Git он не копирует.
 
 ```bash
@@ -130,16 +190,16 @@ python scripts/install.py --force
 python scripts/install.py --dry-run
 ```
 
-Параметр `--link` создаёт символическую ссылку на клон. Тогда `git pull`
-сразу обновляет скилл. В Windows символическую ссылку может создать
-администратор. Обычный пользователь может её создать, если включён режим
-разработчика.
+Параметр `--link` создаёт символическую ссылку на каталог
+`skills/russian-utr-skill`. Тогда `git pull` сразу обновляет скилл. В Windows
+символическую ссылку может создать администратор. Обычный пользователь может
+её создать, если включён режим разработчика.
 
 ### Ручная установка
 
-Перейдите в каталог скиллов из таблицы и клонируйте туда репозиторий. Каталог для всех проектов
-указан в колонке «Пользователь». Каталог для одного проекта указан в колонке
-«Проект».
+Скопируйте каталог `skills/russian-utr-skill` из клона репозитория в каталог
+скиллов нужного агента. Каталог для всех проектов указан в колонке
+«Пользователь». Каталог для одного проекта указан в колонке «Проект».
 
 | Агент | Пользователь | Проект |
 | --- | --- | --- |
@@ -155,17 +215,17 @@ python scripts/install.py --dry-run
 Пример для общего каталога:
 
 ```bash
+git clone https://github.com/perejaslav/russian-utr-skill /tmp/russian-utr-skill
 mkdir -p ~/.agents/skills
-cd ~/.agents/skills
-git clone https://github.com/perejaslav/russian-utr-skill
+cp -R /tmp/russian-utr-skill/skills/russian-utr-skill ~/.agents/skills/
 ```
 
 Пример для Claude Code:
 
 ```bash
+git clone https://github.com/perejaslav/russian-utr-skill /tmp/russian-utr-skill
 mkdir -p ~/.claude/skills
-cd ~/.claude/skills
-git clone https://github.com/perejaslav/russian-utr-skill
+cp -R /tmp/russian-utr-skill/skills/russian-utr-skill ~/.claude/skills/
 ```
 
 OpenCode и Cursor читают также каталог `~/.claude/skills/`. Goose читает его
@@ -173,6 +233,19 @@ OpenCode и Cursor читают также каталог `~/.claude/skills/`. G
 
 После установки начните новую сессию агента. Агенты читают список скиллов
 при запуске.
+
+### Миграция старых установок
+
+Раньше `SKILL.md` лежал в корне репозитория. Поэтому старый прямой
+`git clone` в каталог агента и старый `--link` на корень клона после переноса
+не обновятся автоматически: в корне больше нет `SKILL.md`. Такие установки
+требуют переустановки или перелинковки. Переустановите скилл стандартной
+командой, Python-установщиком с `--force` из отдельного клона репозитория
+вне каталога установки или заново создайте ссылку на
+`skills/russian-utr-skill`. Нельзя запускать Python-установщик с `--force`
+из старого клона, который сам находится в каталоге установки: установщик не
+заменяет клон самим собой. Старые копии и ссылки автоматически не
+преобразуются.
 
 ### Агенты без поддержки скиллов
 
@@ -191,18 +264,21 @@ OpenCode и Cursor читают также каталог `~/.claude/skills/`. G
 Проверьте установку из каталога скилла:
 
 ```bash
+cd ~/.agents/skills/russian-utr-skill
 python scripts/utr-lint.py --selftest
 ```
 
-Нужен Python 3.10 или новее. Если команда `python` не найдена, используйте
-`python3`.
+Если скилл установлен в другой каталог, перейдите в него. Нужен Python 3.10
+или новее. Если команда `python` не найдена, используйте `python3`.
 
 ### Необязательная зависимость
 
 Линтер работает без зависимостей. Библиотека `pymorphy3` включает два
-дополнительных правила и убирает часть ложных срабатываний.
+дополнительных правила и убирает часть ложных срабатываний. Устанавливайте
+её из каталога скилла: установленного или `skills/russian-utr-skill` в клоне.
 
 ```bash
+cd ~/.agents/skills/russian-utr-skill
 python -m pip install -r requirements-optional.txt
 ```
 
@@ -233,15 +309,29 @@ python -m pip install -r requirements-optional.txt
 Линтер проверяет форму текста. Он только анализирует и никогда не меняет
 текст.
 
+В каталоге установленного скилла линтер запускается по относительному пути
+`scripts/utr-lint.py`. Проверяемые документы передавайте абсолютными путями
+или путями от текущего каталога:
+
 ```bash
-python scripts/utr-lint.py README.md
-python scripts/utr-lint.py docs/ tests/
-python scripts/utr-lint.py --json отчёт.md
-python scripts/utr-lint.py --baseline 5 docs/
-python scripts/utr-lint.py --mode normal README.md
-python scripts/utr-lint.py --disable marketing-word docs/
-python scripts/utr-lint.py --list-rules
+cd ~/.agents/skills/russian-utr-skill
 python scripts/utr-lint.py --selftest
+python scripts/utr-lint.py --list-rules
+python scripts/utr-lint.py /путь/к/документу.md
+```
+
+Из корня клона репозитория используйте путь
+`skills/russian-utr-skill/scripts/utr-lint.py`:
+
+```bash
+python skills/russian-utr-skill/scripts/utr-lint.py README.md
+python skills/russian-utr-skill/scripts/utr-lint.py tests/
+python skills/russian-utr-skill/scripts/utr-lint.py --json README.md
+python skills/russian-utr-skill/scripts/utr-lint.py --baseline 5 tests/
+python skills/russian-utr-skill/scripts/utr-lint.py --mode normal README.md
+python skills/russian-utr-skill/scripts/utr-lint.py --disable marketing-word README.md
+python skills/russian-utr-skill/scripts/utr-lint.py --list-rules
+python skills/russian-utr-skill/scripts/utr-lint.py --selftest
 ```
 
 Читает текст из файлов или из стандартного ввода. Код завершения равен `1`,
@@ -309,31 +399,37 @@ python -m pytest tests -q
 
 ```text
 russian-utr-skill/
-├── SKILL.md
 ├── README.md
 ├── LICENSE
-├── references/
-│   ├── writing-rules.md
-│   └── glossary.md
-├── examples/
-│   ├── before-after.md
-│   └── linter-edge-cases.md
 ├── scripts/
-│   ├── utr-lint.py
 │   └── install.py
+├── skills/
+│   └── russian-utr-skill/
+│       ├── SKILL.md
+│       ├── LICENSE
+│       ├── requirements-optional.txt
+│       ├── references/
+│       │   ├── writing-rules.md
+│       │   └── glossary.md
+│       ├── examples/
+│       │   ├── before-after.md
+│       │   └── linter-edge-cases.md
+│       └── scripts/
+│           └── utr-lint.py
 └── tests/
     ├── test_utr_lint.py
     ├── test_install.py
     └── fixtures/
 ```
 
-- `SKILL.md` — правила, режимы, порядок работы, формат ответа.
-- `references/writing-rules.md` — 28 правил с примерами.
-- `references/glossary.md` — таблицы замен и обозначений.
-- `examples/before-after.md` — 18 примеров по типам текста.
-- `examples/linter-edge-cases.md` — фикстура для проверки линтера.
-- `scripts/utr-lint.py` — линтер формы текста.
+- `skills/russian-utr-skill/SKILL.md` — правила, режимы, порядок работы, формат ответа.
+- `skills/russian-utr-skill/references/writing-rules.md` — 28 правил с примерами.
+- `skills/russian-utr-skill/references/glossary.md` — таблицы замен и обозначений.
+- `skills/russian-utr-skill/examples/before-after.md` — 18 примеров по типам текста.
+- `skills/russian-utr-skill/examples/linter-edge-cases.md` — фикстура для проверки линтера.
+- `skills/russian-utr-skill/scripts/utr-lint.py` — линтер формы текста.
 - `scripts/install.py` — установка скилла в каталог агента.
+- `LICENSE` — лицензия MIT в корне и в пакете скилла.
 - `tests/` — автоматические тесты линтера, установщика и формата скилла.
 
 ## Ограничения
@@ -353,7 +449,7 @@ russian-utr-skill/
    цепочки из трёх слов допустимы.
 9. Скилл не проверяет смысл. Потеря смысла при переписывании остаётся на
    модели.
-10. Файл `examples/linter-edge-cases.md` содержит ошибки специально.
+10. Файл `skills/russian-utr-skill/examples/linter-edge-cases.md` содержит ошибки специально.
 11. Правило `marketing-word` не понимает контекст. Оно считает ошибкой
     превосходные степени вроде `лучший` и `оптимальный` даже в техническом
     смысле. Отключите правило, если такое сравнение нужно.

@@ -30,10 +30,12 @@ import os
 import shutil
 import stat
 import sys
+import tempfile
 from pathlib import Path
 
 SKILL_NAME = "russian-utr-skill"
-SOURCE = Path(__file__).resolve().parent.parent
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SOURCE = REPO_ROOT / "skills" / SKILL_NAME
 
 #: Files and directories the skill needs at run time.
 RUNTIME_ITEMS = (
@@ -43,6 +45,18 @@ RUNTIME_ITEMS = (
     "references",
     "examples",
     "scripts",
+)
+
+#: Files whose absence means the package is incomplete and cannot be installed.
+REQUIRED_FILES = (
+    "SKILL.md",
+    "LICENSE",
+    "requirements-optional.txt",
+    "references/writing-rules.md",
+    "references/glossary.md",
+    "examples/before-after.md",
+    "examples/linter-edge-cases.md",
+    "scripts/utr-lint.py",
 )
 
 #: harness -> (user-scope skills root, project-scope skills root).
@@ -90,7 +104,23 @@ def targets(harnesses: list[str], home: Path, project: Path | None) -> list[Path
 
 
 def _ignore(_directory: str, names: list[str]) -> set[str]:
-    return {name for name in names if name == "__pycache__" or name.endswith((".pyc", ".pyo"))}
+    skipped = {".git", "tests", "__pycache__"}
+    return {name for name in names if name in skipped or name.endswith((".pyc", ".pyo"))}
+
+
+def _validate_source() -> None:
+    """Fail before touching the target when the skill package is incomplete."""
+    missing = []
+    for item in RUNTIME_ITEMS:
+        if not (SOURCE / item).exists():
+            missing.append(item)
+    for item in REQUIRED_FILES:
+        if not (SOURCE / item).is_file() and item not in missing:
+            missing.append(item)
+    if missing:
+        raise FileNotFoundError(
+            "Неполный исходник навыка: отсутствует " + ", ".join(missing)
+        )
 
 
 def _make_writable(func, path, _error) -> None:
@@ -107,24 +137,63 @@ def _remove_tree(path: Path) -> None:
 
 
 def install(target: Path, link: bool, force: bool) -> None:
-    if target.is_symlink() or target.exists():
-        if not force:
-            raise FileExistsError(f"{target} уже существует. Добавьте --force, чтобы заменить.")
-        if target.is_symlink() or target.is_file():
-            target.unlink()
-        else:
-            _remove_tree(target)
+    source_path = SOURCE.resolve()
+    # Resolve the parent to catch junctions/symlinks, but not a final symlink:
+    # --force must still be able to relink a legacy link to the repository root.
+    target_path = target.parent.resolve() / target.name
+    if (source_path == target_path or source_path in target_path.parents
+            or target_path in source_path.parents):
+        raise OSError(f"Нельзя устанавливать навык поверх исходника или внутри него: {target}")
+    exists = target.exists() or target.is_symlink()
+    if exists and not force:
+        raise FileExistsError(f"{target} уже существует. Добавьте --force, чтобы заменить.")
+    _validate_source()
+
     target.parent.mkdir(parents=True, exist_ok=True)
-    if link:
-        os.symlink(SOURCE, target, target_is_directory=True)
-        return
-    target.mkdir()
-    for item in RUNTIME_ITEMS:
-        source = SOURCE / item
-        if source.is_dir():
-            shutil.copytree(source, target / item, ignore=_ignore)
-        elif source.is_file():
-            shutil.copy2(source, target / item)
+    temporary = Path(tempfile.mkdtemp(prefix=f".{SKILL_NAME}-", dir=target.parent))
+    staged = temporary / "new"
+    previous = temporary / "previous"
+    preserve_previous = False
+    try:
+        # Build the replacement before touching the current installation.
+        if link:
+            os.symlink(SOURCE, staged, target_is_directory=True)
+        else:
+            staged.mkdir()
+            for item in RUNTIME_ITEMS:
+                source = SOURCE / item
+                if source.is_dir():
+                    shutil.copytree(source, staged / item, ignore=_ignore)
+                elif source.is_file():
+                    shutil.copy2(source, staged / item)
+                else:
+                    raise FileNotFoundError(f"Отсутствует файл навыка: {source}")
+
+        moved_previous = False
+        if target.exists() or target.is_symlink():
+            if not force:
+                raise FileExistsError(
+                    f"{target} появился во время установки. Без --force заменять нельзя."
+                )
+            target.rename(previous)
+            moved_previous = True
+        try:
+            staged.rename(target)
+        except OSError as error:
+            if moved_previous:
+                try:
+                    previous.rename(target)
+                except OSError as restore_error:
+                    # Keep the original installation on disk for manual recovery.
+                    preserve_previous = True
+                    raise OSError(
+                        f"Замена не удалась: {error}. Не удалось восстановить "
+                        f"исходную установку: {restore_error}. Копия сохранена: {previous}"
+                    ) from restore_error
+            raise
+    finally:
+        if not preserve_previous:
+            _remove_tree(temporary)
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -307,4 +307,3 @@ python scripts/utr-lint.py --selftest
 - `examples/before-after.md` — 18 примеров по типам текста.
 - `examples/linter-edge-cases.md` — фикстура для проверки линтера.
 - `scripts/utr-lint.py` — линтер формы текста.
-- `tests/test_utr_lint.py` — автоматические тесты линтера.

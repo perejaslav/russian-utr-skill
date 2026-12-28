@@ -19,8 +19,9 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parent.parent
-LINTER = ROOT / "scripts" / "utr-lint.py"
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SKILL_ROOT = REPO_ROOT / "skills" / "russian-utr-skill"
+LINTER = SKILL_ROOT / "scripts" / "utr-lint.py"
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
 STRICT = "strict"
@@ -732,19 +733,19 @@ class _FakeStdin:
 
 
 def test_skill_declares_russian_only_rules():
-    text = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+    text = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
     assert "УТР" in text
     assert "STRICT" in text and "NORMAL" in text
 
 
 def test_reference_documents_every_rule():
-    text = (ROOT / "references" / "writing-rules.md").read_text(encoding="utf-8")
+    text = (SKILL_ROOT / "references" / "writing-rules.md").read_text(encoding="utf-8")
     for rule_id in utr.RULE_IDS:
         assert rule_id in text, rule_id
 
 
 def test_examples_reference_the_linter():
-    text = (ROOT / "examples" / "before-after.md").read_text(encoding="utf-8")
+    text = (SKILL_ROOT / "examples" / "before-after.md").read_text(encoding="utf-8")
     assert text.count("```text") >= 10
 
 
@@ -781,7 +782,7 @@ def _facts(text: str) -> set[str]:
 
 
 def _example_pairs() -> list[tuple[str, str, str]]:
-    text = (ROOT / "examples" / "before-after.md").read_text(encoding="utf-8")
+    text = (SKILL_ROOT / "examples" / "before-after.md").read_text(encoding="utf-8")
     names = EXAMPLE_HEADING.findall(text)
     bodies = EXAMPLE_HEADING.split(text)[2::2]
     pairs = []
@@ -824,7 +825,7 @@ def test_examples_keep_hedges():
 # The glossary promises what the linter finds
 # ---------------------------------------------------------------------------
 
-GLOSSARY = ROOT / "references" / "glossary.md"
+GLOSSARY = SKILL_ROOT / "references" / "glossary.md"
 GLOSSARY_ROW = re.compile(r"^\| `([^`]+)` \| [^|]+\| `([a-z-]+)` \|$", re.M)
 
 
@@ -863,7 +864,9 @@ def test_glossary_synonyms_match_the_linter():
 
 
 def test_no_placeholders_in_documents():
-    for path in ROOT.glob("**/*.md"):
+    for path in REPO_ROOT.rglob("*.md"):
+        if ".git" in path.parts:
+            continue
         text = path.read_text(encoding="utf-8")
         assert "your-account" not in text, path
 
